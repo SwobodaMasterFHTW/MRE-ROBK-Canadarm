@@ -1,5 +1,5 @@
 % Import URDF
-robot = importrobot('../robot/yourRobotFile.urdf');
+robot = importrobot('../robot/urdf/canadarm2.urdf');
 
 % Set data format
 robot.DataFormat = 'row';
