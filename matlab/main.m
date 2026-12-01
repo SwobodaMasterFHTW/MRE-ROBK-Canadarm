@@ -1,5 +1,5 @@
 % Import URDF
-robot = importrobot('C:\Users\sever\Documents\MATLAB\MRE-ROBK-Canadarm\robot\urdf\canadarm2.urdf');
+robot = importrobot('../robot/yourRobotFile.urdf');
 
 % Set data format
 robot.DataFormat = 'row';
