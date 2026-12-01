@@ -1,9 +1,12 @@
 # MRE-ROBK-Canadarm
 
-The robot model was created by vyas-shubham and accessed via:
+The robot urdf model and mesh files were created by 1412kauti and accessed via:
 
-`https://github.com/vyas-shubham/TraceableRobotModels/tree/master/SSRMS_Canadarm2`
+`https://github.com/1412kauti/canadarm2_description/tree/ros2-jazzy`
 
-"The publications used for creating the robot model URDF file are as follows:"
+based on:
+`https://www.thingiverse.com/thing:5424067`
 
-    Nguyen, Phung Khac, and Peter C. Hughes. "Teleoperation: from the space shuttle to the space station." Progress in astronautics and aeronautics 161 (1994): 353-353.
+Sources:
+* https://www.asc-csa.gc.ca/eng/iss/canadarm2/data-sheet.asp
+* https://space-robotics.org/robots/microgravity/canadarm2/
