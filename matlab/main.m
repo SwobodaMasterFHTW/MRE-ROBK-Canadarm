@@ -1,6 +1,6 @@
 %% cleanup
 clear;
-close;
+close all;
 clc;
 
 % Import URDF
@@ -11,14 +11,6 @@ robot.DataFormat = 'row';
 
 % Gravity
 robot.Gravity = [0 0 0];
-
-% Display robot
-figure;
-show(robot);
-axis equal;
-grid on;
-title('Canadarm2');
-view(3);
 
 % Robot information
 showdetails(robot);
@@ -33,19 +25,6 @@ disp(numDOF);
 
 eeName = 'link_71';
 
-q0 = zeros(1,7);
-T0 = getTransform(robot, q0, eeName);
-disp(T0(1:3,4)')        % expect roughly [-1.55 -0.02 0.33]
-show(robot, q0);
-
-N = 2000; P = zeros(N,3);
-for k = 1:N
-    q = (rand(1,7)*2-1) * 2.5;                 % stay away from ±pi
-    P(k,:) = tform2trvec(getTransform(robot, q, eeName));
-end
-figure; scatter3(P(:,1),P(:,2),P(:,3),4,'filled'); axis equal; hold on
-show(robot, q0);
-
 %% waypoints from known configurations (guaranteed reachable)
 Q = [ 0.0  0.5  0.5 -1.0  0.5  0.5  0.0;
     0.3  0.6  0.4 -0.9  0.4  0.5  0.2;
@@ -59,9 +38,7 @@ for k = 1:nWp
     poses(:,:,k) = getTransform(robot, Q(k,:), eeName);
 end
 
-% show the path in the workspace plot
 wp = squeeze(poses(1:3,4,:))';                 % nWp x 3
-plot3(wp(:,1), wp(:,2), wp(:,3), 'r-o', 'LineWidth', 2);
 
 %% IK with warm start
 ik = inverseKinematics('RigidBodyTree', robot);
