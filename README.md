@@ -1,4 +1,25 @@
 # MRE-ROBK-Canadarm
+## Overview
+Main function:
+* Imports necessary files
+* Generates reachable poses from FK
+* Generates continuous path from poses with splines
+* Generates joint angles with matlab IK solver
+  * Plot position error compared to reference poses
+  * Plot joint angles over time
+* Loads (and, if necessary, creates) Simulink model
+* Solve again with Simulink IK
+  * Plot position error compared to reference poses
+  * Plot joint angles over time
+ 
+Additionally, the workspace script visualized the reachable area,
+and the target_path script visualizes the main reference poses.
+
+## Folder structure
+* matlab: main matlab scripts described above
+* results: produced plots and visualizations
+* robot: meshes and urdf files, see [credits](#credits)
+* simulink: contains the simulink model file and cache
 
 ## Results
 Model work-space:
