@@ -2,7 +2,7 @@
 
 ## Results
 Model work-space:
-![image]((https://github.com/SwobodaMasterFHTW/MRE-ROBK-Canadarm/blob/main/results/workspace_pointcloud.png))
+![Model work-space](results/workspace_pointcloud.png)
 
 ## Credits
 The robot urdf model and mesh files were created by 1412kauti and accessed via:
