@@ -3,8 +3,19 @@ clear;      % clear workspace variables
 close all;  % close all figure windows
 clc;        % clear command window
 
+
+%user parameter
+% 1 = Numerical IK
+% 2 = Analytical IK
+% 3 = Comparison of both
+
+ikMethod = 1;
+ if ~ismember(ikMethod, [1,2,3])
+     error('Invalid IK method');
+ end
+
 % Import URDF, build rigidBodyTree object (links, joints, axes and limits)
-robot = importrobot('../robot/urdf/canadarm2.urdf');
+robot = importrobot('C:\Users\tomdo\Downloads\MRE-ROBK-Canadarm-main\MRE-ROBK-Canadarm-main\robot\urdf\canadarm2.urdf');
 
 % Set data format (for joint angle vectors)
 robot.DataFormat = 'row';
@@ -50,6 +61,7 @@ end
 wp = squeeze(poses(1:3,4,:))';
 
 %% IK with warm start
+if ikMethod == 1||ikMethod==3
 % Using matlabs inverseKinematics function, an iterative numerical solver
 ik = inverseKinematics('RigidBodyTree', robot);
 % Weights for orientation and position, here weighed equally
@@ -63,9 +75,10 @@ qSol = zeros(nWp,7);
 for k = 1:nWp
     [qSol(k,:), info] = ik(eeName, poses(:,:,k), w, qGuess);
     qGuess = qSol(k,:);
+   
     fprintf('pt %d: %s, err %.2e\n', k, info.Status, info.PoseErrorNorm);
 end
-
+end
 %% FK check / RMSE
 % Compare IK solutions to initial waypoint configurations
 % Used to validate the IK solver
@@ -74,7 +87,7 @@ for k = 1:nWp
     Tk = getTransform(robot, qSol(k,:), eeName);
     posErr(k) = norm(Tk(1:3,4) - poses(1:3,4,k));
 end
-rmse = sqrt(mean(posErr.^2))
+rmse = sqrt(mean(posErr.^2));
 
 %% dense trajectory through the waypoint poses
 % 5 waypoints -> "continuous", finely samples path of 200 separate steps
@@ -105,7 +118,193 @@ for i = 1:nT
     Tdes(:,:,i) = trvec2tform(pos(:,i)') * quat2tform(quatT(i,:));
 end
 
+%% analytical IK
+if ikMethod == 2||ikMethod==3
+% Using analytical IK from the robot kinematics
+%analyticalIK(robot, Tdes, eeName);
+
+% Joint offsets from URDF in [m]
+d1= [0;0;0.109328];
+d2= [-0.050762;0;0.021255];
+d3= [-0.021243;0;0.050761];
+d4= [-0.703698;0.000016;0.050661];
+d5= [-0.703722;0;0.042937];
+d6= [-0.021244;0;0.050762];
+d7= [-0.050761;-0.021255;0];
+
+%rotational Matrices
+%q is the parameter how much it rotates
+Rx = @(q) [ 1   0       0;
+            0 cos(q) -sin(q);
+            0 sin(q)  cos(q)];
+
+Ry = @(q) [ cos(q)  0  sin(q);
+            0       1   0;
+          -sin(q)   0  cos(q)];
+
+Rz = @(q) [ cos(q)   -sin(q)   0;
+            sin(q)   cos(q)    0;
+            0        0         1];
+
+%constants
+%Height between base and EE stays constant throughout positioning
+H = d3(3)+d4(3)+d5(3)+d6(3);
+%length of main-links -> pythagora
+L1 = sqrt(d4(1)^2 + d4(2)^2);
+L2 = sqrt(d5(1)^2 + d5(2)^2);
+%angles between L1&L2
+alpha1 = atan2(d4(2), d4(1));
+alpha2 = atan2(d5(2), d5(1));
+
+%creating 7x200 matrix
+qAna = zeros(nT, 7);
+%fixating 1 redundant degree of freedom
+%q1 = joint 1
+q1 = 0;
+qPrev = Q(1,:);
+
+%calculating analytical IK at every pose
+for i =1:nT
+    %target trafo matrix
+    T = Tdes(:,:,i);
+    %masking rot and pos
+    R = T(1:3,1:3);
+    P = T(1:3,4);
+
+    %init sol selection -> first valid solution 
+    %gets automatically selected
+    bestCost = inf;
+    %rot q1
+    A = Rz(-q1);
+    v=A'*(P-d1-d7(2)*R(:,2))-d2;
+    %rot q2
+    rho = sqrt(v(2)^2 + v(3)^2);
+    delta = atan2(v(2), v(3));
+
+    %reach check q1,q2
+    if rho < H-1e-10
+        error('no reach');
+    end
+
+    %calc possible solution
+    q2opt = [delta-acos(min(1,H/rho)),...
+             delta+acos(min(1,H/rho))];
+    
+    %eval q2 solutions
+    for j = 1:2
+        %q1=0 predefined earlier
+        q2 = q2opt(j);
+        
+        %remove rot of q1&q2
+        M = Rx(q2)*A'*R;
+        %masking col 2
+        y=M(:,2);
+        h=sqrt(y(1)^2 + y(2)^2);
+
+        for s = [-1 1]
+            %added angle of q3,q4,q5
+            if h<1e-12
+                phi = qPrev(3) + qPrev(4) + qPrev(5);
+            else
+                phi = atan2(-s*y(1), s*y(2));
+            end
+            %angle of q6
+            q6 = atan2(-y(3), s*h);
+
+            %remove known rots
+            D= Rx(q6)*Rz(-phi)*M;
+
+            %calc angle q7
+            q7 = atan2(D(3,1),D(1,1));
+
+            %reduce to plane 2R kinematic
+            u = Rx(q2)*v - d3 - Rz(phi)*(d6+[d7(1);0;0]);
+            %plane coordinates
+            ux = u(1);
+            uy = u(2);
+            
+            %calc q4 with cos-rule
+            c = (ux^2 + uy^2 - L1^2 - L2^2)/(2*L1*L2);
+            %reach check
+            %if the goal is not reachable = 
+            %jumping to the end of the
+            %function and checking the next elbow
+            if abs(c) > 1+1e-10
+                continue;
+            end
+            %preventing rounding error
+            c= max(-1, min(1,c));
+
+            %joint configs
+            betaOps = [acos(c), -acos(c)];
+
+            for b = 1:2
+                beta = betaOps(b);
+                %calc angle q4
+                q4 = beta+alpha1-alpha2;
+
+                %dir towards goal
+                gamma= atan2(uy,ux);
+                %angle q1 and goal direction - gamma
+                lambda = atan2(L2*sin(beta), L1+L2*cos(beta));
+
+                %calc angle q3
+                q3 = gamma-lambda-alpha1;
+
+                %calc angle q5
+                q5 = phi-q3-q4;
+
+
+                %combine angles
+                q=[q1 q2 q3 q4 q5 q6 q7];
+
+                %normalizing [-pi, pi]
+                q = atan2(sin(q), cos(q));
+                %distance to prev config
+                cost = norm(q-qPrev);
+
+                %select closest sol
+                if cost<bestCost
+                    bestCost=cost;
+                    qAna(i,:) = q;
+                end
+            end
+        end
+    end
+    %check for valid solution
+    if isinf(bestCost)
+        error('no valid solution for Ana IK %d', i);
+    end
+    qPrev = qAna(i,:);
+
+    % if i == 1
+    %     disp('target pos:')
+    %     disp(P)
+    %     disp('auxil vector:')
+    %     disp(v)
+    %     disp('Height:')
+    %     disp(H)
+    %     disp('Link length:')
+    %     disp([L1 L2])
+    %     disp('posible solution:')
+    %     disp(q2opt)
+    % end
+end
+errAna = zeros(nT,1);
+for i = 1:nT
+    %FK validation
+    TAna = getTransform(robot, qAna(i,:), eeName);
+    %pos error
+    errAna(i) = norm(TAna(1:3, 4)-Tdes(1:3,4,i));
+
+end    
+rmseAna = sqrt(mean(errAna.^2));
+%fprintf('Analytical IK RMSE: %.6e m\n', rmseAna);
+end
+
+
 %% IK along the trajectory
+if ikMethod == 1||ikMethod == 3
 % Almost identical to IK procedure before
 qTraj = zeros(nT,7);
 qGuess = qSol(1,:);
@@ -119,7 +318,32 @@ for i = 1:nT
         fprintf('pt %d: %s, err %.2e\n', i, info.Status, info.PoseErrorNorm);
     end
 end
-rmsePos = sqrt(mean(errTraj.^2))
+rmsePos = sqrt(mean(errTraj.^2));
+end
+
+
+%% Print and Result Section
+%Printing the Results of Numerical or Analytical Calculations
+if ikMethod == 1 || ikMethod == 3
+    fprintf('\n Numerical IK\n');
+    fprintf('RMSE:       %.6e m\n', rmsePos);
+    fprintf('Max Error:  %.6e m\n', max(errTraj));
+    fprintf('Mean Error: %.6e m\n', mean(errTraj));
+end
+if ikMethod == 2 || ikMethod == 3
+    fprintf('\n--- Analytical IK ---\n');
+    fprintf('RMSE:       %.6e m\n', rmseAna);
+    fprintf('Max Error:  %.6e m\n', max(errAna));
+    fprintf('Mean Error: %.6e m\n', mean(errAna));
+end
+
+if ikMethod ==2
+    qTraj =qAna;
+    errTraj = errAna;
+end
+
+
+
 
 % Plot resulting joint angles over time
 % Smooth curve & no jumps -> stable IK solution
@@ -130,10 +354,12 @@ figure; plot(tt, qTraj); xlabel('t [s]'); ylabel('q [rad]'); legend(compose('q%d
 figure; plot(tt, errTraj(:,1)); title('Position error along trajectory (Matlab)');
 
 % Animate the robot following the IK trajectory
-% figure;
-% for i = 1:5:nT
-%     show(robot, qTraj(i,:), 'PreservePlot', false); drawnow;
-% end
+figure;
+for i = 1:5:nT
+  show(robot, qTraj(i,:), 'PreservePlot', false); drawnow;
+end
+
+
 
 
 %% Simulink model
