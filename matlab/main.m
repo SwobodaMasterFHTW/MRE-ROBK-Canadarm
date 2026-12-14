@@ -15,7 +15,9 @@ ikMethod = 1;
  end
 
 % Import URDF, build rigidBodyTree object (links, joints, axes and limits)
-robot = importrobot('C:\Users\tomdo\Downloads\MRE-ROBK-Canadarm-main\MRE-ROBK-Canadarm-main\robot\urdf\canadarm2.urdf');
+scriptDir = fileparts(mfilename('fullpath'));
+urdfPath = fullfile(scriptDir, '..', 'robot', 'urdf', 'canadarm2.urdf');
+robot = importrobot(urdfPath);
 
 % Set data format (for joint angle vectors)
 robot.DataFormat = 'row';
