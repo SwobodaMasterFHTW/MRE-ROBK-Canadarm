@@ -9,7 +9,7 @@ clc;        % clear command window
 % 2 = Analytical IK
 % 3 = Comparison of both
 
-ikMethod = 1;
+ikMethod = 3;
  if ~ismember(ikMethod, [1,2,3])
      error('Invalid IK method');
  end
