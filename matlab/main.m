@@ -245,7 +245,7 @@ figure;
 plot(tt(1:nS), errSim);
 title('Position error along trajectory (Simulink)');
 
-fprintf('max |qSim - qTraj| = %.2e\n', max(abs(qSimData(:) - qTraj(:))));
+fprintf('\nmax |qSim - qTraj| = %.2e\n', max(abs(qSimData(:) - qTraj(:))));
 
 %% Gauss-Newton vs. Levenberg-Marquardt
 %
