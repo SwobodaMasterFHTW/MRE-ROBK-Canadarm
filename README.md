@@ -11,6 +11,12 @@ Main function:
 * Solve again with Simulink IK
   * Plot position error compared to reference poses
   * Plot joint angles over time
+* Added a function that solves the IK analytically
+  * First joint is fixed to solve redundancy
+  * Implemented checks for reachability
+  * Script chooses the closest configuration
+* Added a manually set operator at the start
+  * switch manually between numerical and analytical IK
  
 Additionally, the workspace script visualized the reachable area,
 and the target_path script visualizes the main reference poses.
