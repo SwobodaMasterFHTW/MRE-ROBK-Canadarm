@@ -3,7 +3,6 @@ clear;      % clear workspace variables
 close all;  % close all figure windows
 clc;        % clear command window
 
-
 % Import URDF, build rigidBodyTree object (links, joints, axes and limits)
 scriptDir = fileparts(mfilename('fullpath'));
 urdfPath = fullfile(scriptDir, '..', 'robot', 'urdf', 'canadarm2.urdf');
@@ -108,8 +107,6 @@ for i = 1:nT
     Tdes(:,:,i) = trvec2tform(pos(:,i)') * quat2tform(quatT(i,:));
 end
 
-
-
 %% IK along the trajectory
 
 % Almost identical to IK procedure before
@@ -126,8 +123,6 @@ for i = 1:nT
     end
 end
 rmsePos = sqrt(mean(errTraj.^2));
-
-
 
 %% Print and Result Section
 %Printing the Results of Numerical or Analytical Calculations
@@ -155,9 +150,6 @@ figure;
 for i = 1:5:nT
   show(robot, qTraj(i,:), 'PreservePlot', false); drawnow;
 end
-
-
-
 
 %% Simulink model
 mdl = 'canadarm2_ik';
@@ -256,11 +248,11 @@ title('Position error along trajectory (Simulink)');
 fprintf('max |qSim - qTraj| = %.2e\n', max(abs(qSimData(:) - qTraj(:))));
 
 %% Gauss-Newton vs. Levenberg-Marquardt
-
-result = compareIK_GN_LM( ...
-    robot, ...
-    eeName, ...
-    Tdes, ...
-    tt, ...
-    qSol(1,:), ...
-    [1 1 1 1 1 1]);
+%
+%result = compareIK_GN_LM( ...
+%    robot, ...
+%    eeName, ...
+%    Tdes, ...
+%    tt, ...
+%    qSol(1,:), ...
+%    [1 1 1 1 1 1]);
